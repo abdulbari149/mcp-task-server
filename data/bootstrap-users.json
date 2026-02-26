@@ -1,0 +1,26 @@
+[
+  {
+    "username": "admin",
+    "password": "abcd1234@A",
+    "role": "admin",
+    "active": true
+  },
+  {
+    "username": "operator",
+    "password": "abcd1234@A",
+    "role": "admin",
+    "active": true
+  },
+  {
+    "username": "alice",
+    "password": "abcd1234@A",
+    "role": "user",
+    "active": true
+  },
+  {
+    "username": "bob",
+    "password": "abcd1234@A",
+    "role": "user",
+    "active": true
+  }
+]

@@ -1,0 +1,481 @@
+{
+  "info": {
+    "name": "MCP Task Server APIs",
+    "description": "API collection for OAuth, admin client management, actions, discovery, and MCP endpoint testing.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "0. Health",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/health",
+          "host": ["{{base_url}}"],
+          "path": ["health"]
+        }
+      }
+    },
+    {
+      "name": "1. Discovery",
+      "item": [
+        {
+          "name": "OAuth Authorization Server Metadata",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/.well-known/oauth-authorization-server",
+              "host": ["{{base_url}}"],
+              "path": [".well-known", "oauth-authorization-server"]
+            }
+          }
+        },
+        {
+          "name": "OpenID Configuration",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/.well-known/openid-configuration",
+              "host": ["{{base_url}}"],
+              "path": [".well-known", "openid-configuration"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. OAuth Login (Admin)",
+      "description": "Use this folder in order. It gets an auth code using admin username/password, then exchanges it for tokens and stores them in collection variables.",
+      "item": [
+        {
+          "name": "Authorize Page (GET)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/oauth/authorize?response_type=code&client_id={{oauth_client_id}}&redirect_uri={{oauth_redirect_uri}}&scope={{oauth_scope}}&state={{oauth_state}}",
+              "host": ["{{base_url}}"],
+              "path": ["oauth", "authorize"],
+              "query": [
+                { "key": "response_type", "value": "code" },
+                { "key": "client_id", "value": "{{oauth_client_id}}" },
+                { "key": "redirect_uri", "value": "{{oauth_redirect_uri}}" },
+                { "key": "scope", "value": "{{oauth_scope}}" },
+                { "key": "state", "value": "{{oauth_state}}" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Authorize Submit (POST) -> Extract code",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const location = pm.response.headers.get('Location');",
+                  "pm.test('Location header exists', function () { pm.expect(location).to.be.a('string'); });",
+                  "if (location) {",
+                  "  const u = new URL(location);",
+                  "  const code = u.searchParams.get('code');",
+                  "  pm.collectionVariables.set('oauth_code', code || '');",
+                  "  pm.test('Authorization code extracted', function () { pm.expect(code).to.be.a('string').and.not.empty; });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/x-www-form-urlencoded" }
+            ],
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                { "key": "response_type", "value": "code", "type": "text" },
+                { "key": "client_id", "value": "{{oauth_client_id}}", "type": "text" },
+                { "key": "redirect_uri", "value": "{{oauth_redirect_uri}}", "type": "text" },
+                { "key": "scope", "value": "{{oauth_scope}}", "type": "text" },
+                { "key": "state", "value": "{{oauth_state}}", "type": "text" },
+                { "key": "username", "value": "{{admin_username}}", "type": "text" },
+                { "key": "password", "value": "{{admin_password}}", "type": "text" },
+                { "key": "consent", "value": "yes", "type": "text" }
+              ]
+            },
+            "url": {
+              "raw": "{{base_url}}/oauth/authorize",
+              "host": ["{{base_url}}"],
+              "path": ["oauth", "authorize"]
+            }
+          },
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          }
+        },
+        {
+          "name": "Token Exchange (client_secret_post) -> Store tokens",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "pm.collectionVariables.set('admin_access_token', json.access_token || '');",
+                  "pm.collectionVariables.set('admin_refresh_token', json.refresh_token || '');",
+                  "pm.test('Access token stored', function () { pm.expect(json.access_token).to.be.a('string').and.not.empty; });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/x-www-form-urlencoded" }
+            ],
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                { "key": "grant_type", "value": "authorization_code", "type": "text" },
+                { "key": "code", "value": "{{oauth_code}}", "type": "text" },
+                { "key": "redirect_uri", "value": "{{oauth_redirect_uri}}", "type": "text" },
+                { "key": "client_id", "value": "{{oauth_client_id}}", "type": "text" },
+                { "key": "client_secret", "value": "{{oauth_client_secret}}", "type": "text" }
+              ]
+            },
+            "url": {
+              "raw": "{{base_url}}/oauth/token",
+              "host": ["{{base_url}}"],
+              "path": ["oauth", "token"]
+            }
+          }
+        },
+        {
+          "name": "Refresh Token (optional)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "if (json.access_token) pm.collectionVariables.set('admin_access_token', json.access_token);",
+                  "if (json.refresh_token) pm.collectionVariables.set('admin_refresh_token', json.refresh_token);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/x-www-form-urlencoded" }
+            ],
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                { "key": "grant_type", "value": "refresh_token", "type": "text" },
+                { "key": "refresh_token", "value": "{{admin_refresh_token}}", "type": "text" },
+                { "key": "client_id", "value": "{{oauth_client_id}}", "type": "text" },
+                { "key": "client_secret", "value": "{{oauth_client_secret}}", "type": "text" }
+              ]
+            },
+            "url": {
+              "raw": "{{base_url}}/oauth/token",
+              "host": ["{{base_url}}"],
+              "path": ["oauth", "token"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "3. Admin OAuth Clients",
+      "item": [
+        {
+          "name": "Admin Login (Direct) -> Store token",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "pm.collectionVariables.set('admin_access_token', json.access_token || '');",
+                  "pm.test('Admin token stored', function () { pm.expect(json.access_token).to.be.a('string').and.not.empty; });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"{{admin_username}}\",\n  \"password\": \"{{admin_password}}\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/admin/login",
+              "host": ["{{base_url}}"],
+              "path": ["admin", "login"]
+            }
+          }
+        },
+        {
+          "name": "List Clients",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{admin_access_token}}" }
+            ],
+            "url": {
+              "raw": "{{base_url}}/admin/oauth/clients",
+              "host": ["{{base_url}}"],
+              "path": ["admin", "oauth", "clients"]
+            }
+          }
+        },
+        {
+          "name": "Create Client",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "if (json.client?.clientId) pm.collectionVariables.set('managed_client_id', json.client.clientId);",
+                  "if (json.clientSecret) pm.collectionVariables.set('managed_client_secret', json.clientSecret);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{admin_access_token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"clientId\": \"{{managed_client_id}}\",\n  \"redirectUris\": [\"{{managed_redirect_uri}}\"],\n  \"scopes\": [\"tasks:write\"],\n  \"active\": true\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/admin/oauth/clients",
+              "host": ["{{base_url}}"],
+              "path": ["admin", "oauth", "clients"]
+            }
+          }
+        },
+        {
+          "name": "Update Client",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{admin_access_token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"redirectUris\": [\"{{managed_redirect_uri}}\"],\n  \"scopes\": [\"tasks:write\"],\n  \"active\": true\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/admin/oauth/clients/{{managed_client_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["admin", "oauth", "clients", "{{managed_client_id}}"]
+            }
+          }
+        },
+        {
+          "name": "Rotate Client Secret",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "if (json.clientSecret) pm.collectionVariables.set('managed_client_secret', json.clientSecret);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{admin_access_token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{}"
+            },
+            "url": {
+              "raw": "{{base_url}}/admin/oauth/clients/{{managed_client_id}}/rotate-secret",
+              "host": ["{{base_url}}"],
+              "path": ["admin", "oauth", "clients", "{{managed_client_id}}", "rotate-secret"]
+            }
+          }
+        },
+        {
+          "name": "Deactivate Client",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{admin_access_token}}" }
+            ],
+            "url": {
+              "raw": "{{base_url}}/admin/oauth/clients/{{managed_client_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["admin", "oauth", "clients", "{{managed_client_id}}"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "4. Actions APIs",
+      "item": [
+        {
+          "name": "OpenAPI",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/actions/openapi.json",
+              "host": ["{{base_url}}"],
+              "path": ["actions", "openapi.json"]
+            }
+          }
+        },
+        {
+          "name": "Me",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{admin_access_token}}" }
+            ],
+            "url": {
+              "raw": "{{base_url}}/actions/me",
+              "host": ["{{base_url}}"],
+              "path": ["actions", "me"]
+            }
+          }
+        },
+        {
+          "name": "List Tasks",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{admin_access_token}}" }
+            ],
+            "url": {
+              "raw": "{{base_url}}/actions/tasks",
+              "host": ["{{base_url}}"],
+              "path": ["actions", "tasks"]
+            }
+          }
+        },
+        {
+          "name": "Create Task",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{admin_access_token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Task from Postman\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/actions/tasks",
+              "host": ["{{base_url}}"],
+              "path": ["actions", "tasks"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "5. MCP HTTP",
+      "item": [
+        {
+          "name": "MCP Initialize",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const sid = pm.response.headers.get('mcp-session-id');",
+                  "if (sid) pm.collectionVariables.set('mcp_session_id', sid);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{admin_access_token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 1,\n  \"method\": \"initialize\",\n  \"params\": {\n    \"protocolVersion\": \"2024-11-05\",\n    \"capabilities\": {},\n    \"clientInfo\": {\n      \"name\": \"postman\",\n      \"version\": \"1.0.0\"\n    }\n  }\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/mcp",
+              "host": ["{{base_url}}"],
+              "path": ["mcp"]
+            }
+          }
+        },
+        {
+          "name": "MCP tools/list",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{admin_access_token}}" },
+              { "key": "mcp-session-id", "value": "{{mcp_session_id}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 2,\n  \"method\": \"tools/list\",\n  \"params\": {}\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/mcp",
+              "host": ["{{base_url}}"],
+              "path": ["mcp"]
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "event": [],
+  "variable": [
+    { "key": "base_url", "value": "http://127.0.0.1:3000" },
+    { "key": "oauth_client_id", "value": "chatgpt-mcp" },
+    { "key": "oauth_client_secret", "value": "" },
+    { "key": "oauth_redirect_uri", "value": "https://chat.openai.com/aip/oauth/callback" },
+    { "key": "oauth_scope", "value": "tasks:write" },
+    { "key": "oauth_state", "value": "postman-state-1" },
+    { "key": "oauth_code", "value": "" },
+    { "key": "admin_username", "value": "admin" },
+    { "key": "admin_password", "value": "" },
+    { "key": "admin_access_token", "value": "" },
+    { "key": "admin_refresh_token", "value": "" },
+    { "key": "managed_client_id", "value": "demo-managed-client" },
+    { "key": "managed_client_secret", "value": "" },
+    { "key": "managed_redirect_uri", "value": "https://example.com/oauth/callback" },
+    { "key": "mcp_session_id", "value": "" }
+  ]
+}

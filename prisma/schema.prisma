@@ -1,0 +1,136 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  admin
+  user
+}
+
+model User {
+  id                 String   @id @default(cuid())
+  username           String
+  usernameNormalized String   @unique
+  passwordHash       String
+  role               Role     @default(user)
+  active             Boolean  @default(true)
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  tasks         Task[]
+  oauthClients  OAuthClient[]
+  authCodes     OAuthAuthorizationCode[]
+  accessTokens  OAuthAccessToken[]
+  refreshTokens OAuthRefreshToken[]
+}
+
+model Task {
+  id        String   @id @default(cuid())
+  userId    String
+  title     String
+  completed Boolean  @default(false)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model OAuthClient {
+  clientId         String   @id
+  clientSecretHash String
+  createdBy        String?
+  active           Boolean  @default(true)
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  creator      User?                    @relation(fields: [createdBy], references: [id], onDelete: SetNull)
+  redirectUris OAuthClientRedirectUri[]
+  scopes       OAuthClientScope[]
+  authCodes    OAuthAuthorizationCode[]
+  accessTokens OAuthAccessToken[]
+  refreshTokens OAuthRefreshToken[]
+
+  @@index([createdBy])
+}
+
+model OAuthAuthorizationCode {
+  id                String   @id @default(cuid())
+  authorizationCode String   @unique
+  expiresAt         DateTime
+  redirectUri       String
+  scope             String?
+  clientId          String
+  userId            String
+  codeChallenge     String?
+  codeChallengeMethod String?
+  createdAt         DateTime @default(now())
+
+  client OAuthClient @relation(fields: [clientId], references: [clientId], onDelete: Cascade)
+  user   User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([clientId])
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+model OAuthAccessToken {
+  id                   String   @id @default(cuid())
+  accessToken          String   @unique
+  accessTokenExpiresAt DateTime
+  scope                String?
+  clientId             String
+  userId               String
+  revokedAt            DateTime?
+  createdAt            DateTime @default(now())
+
+  client OAuthClient @relation(fields: [clientId], references: [clientId], onDelete: Cascade)
+  user   User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([clientId])
+  @@index([userId])
+  @@index([accessTokenExpiresAt])
+}
+
+model OAuthRefreshToken {
+  id                    String   @id @default(cuid())
+  refreshToken          String   @unique
+  refreshTokenExpiresAt DateTime
+  scope                 String?
+  clientId              String
+  userId                String
+  revokedAt             DateTime?
+  createdAt             DateTime @default(now())
+
+  client OAuthClient @relation(fields: [clientId], references: [clientId], onDelete: Cascade)
+  user   User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([clientId])
+  @@index([userId])
+  @@index([refreshTokenExpiresAt])
+}
+
+model OAuthClientRedirectUri {
+  id       String      @id @default(cuid())
+  clientId String
+  uri      String
+  client   OAuthClient @relation(fields: [clientId], references: [clientId], onDelete: Cascade)
+
+  @@unique([clientId, uri])
+  @@index([clientId])
+}
+
+model OAuthClientScope {
+  id       String      @id @default(cuid())
+  clientId String
+  scope    String
+  client   OAuthClient @relation(fields: [clientId], references: [clientId], onDelete: Cascade)
+
+  @@unique([clientId, scope])
+  @@index([clientId])
+}

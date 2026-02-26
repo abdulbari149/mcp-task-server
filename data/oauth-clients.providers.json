@@ -1,0 +1,47 @@
+[
+  {
+    "provider": "chatgpt",
+    "clientId": "chatgpt-mcp",
+    "redirectUris": [
+      "https://chatgpt.com/connector_platform_oauth_redirect"
+    ],
+    "scopes": [
+      "tasks:write"
+    ],
+    "active": true
+  },
+  {
+    "provider": "gpt-actions",
+    "clientId": "gpt-actions",
+    "redirectUris": [
+      "https://chat.openai.com/aip/g-5c13b0f5e4a99b5c978f819e766a774c548c34a0/oauth/callback"
+    ],
+    "scopes": [
+      "tasks:write"
+    ],
+    "active": true
+  },
+  {
+    "provider": "claude",
+    "clientId": "claude-mcp",
+    "redirectUris": [
+      "https://claude.ai/api/auth/callback",
+      "https://claude.ai/api/mcp/auth_callback"
+    ],
+    "scopes": [
+      "tasks:write"
+    ],
+    "active": true
+  },
+  {
+    "provider": "grok",
+    "clientId": "grok-mcp",
+    "redirectUris": [
+      "https://REPLACE_WITH_GROK_CALLBACK"
+    ],
+    "scopes": [
+      "tasks:write"
+    ],
+    "active": true
+  }
+]
